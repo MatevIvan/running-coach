@@ -162,6 +162,22 @@ Use a metric key that includes its canonical unit.
 
 Use `upsert-plan` for structure. Use `set-plan-section` for a complete compact Markdown section. Use `record-plan-adjustment` for a dated decision; omit `target_type` and `target_id` to target the active block automatically.
 
+Strength and mobility plan items may include `exercise_keys` (for example, `["chair-sit-to-stand", "goblet-box-squat"]`). The first key is the default and the others are substitutions. Omission preserves an item's existing links. An empty list clears them. Get valid keys from the exercise library. For plans created before the library, run `link-gym-plan` to link recognized instructions in the active block. It preserves existing choices and leaves unmatched instructions as text.
+
+Upcoming training sessions get separate `warmup` and `cooldown` phases. To override a phase, put a nonempty list of steps on the session, such as `"warmup": [{"exercise_key": "ankle-rock", "instructions": "Do 5–8 comfortable reps per side."}]`. Each step needs instructions and may link one catalog exercise. Omit a phase to keep the stored steps or fill it with defaults. Rest and review entries do not receive defaults.
+
+`link-plan-preparation --from-date YYYY-MM-DD` fills missing phases on eligible sessions in the active block from the given date (default today). It leaves existing phases, main plan items and workout logs intact. The Plan API returns the phase instructions. Training session detail also returns the exercises for inline form guides.
+
+## Workout logs
+
+`gym_workouts`, `gym_workout_items` and `gym_workout_sets` store actual training separately from planned sessions. The session link is optional and unique. A workout may have a different performed date than its planned date. Log dates are local calendar dates in `YYYY-MM-DD`. Each exercise uses the measurement specified in the library. Record a rep count, a rep count with load in `lb` or `kg`, or a duration in seconds. A pair of dumbbells uses the load per dumbbell where the exercise cues specify it.
+
+`save-gym-workout` accepts JSON from stdin. Supply an `id` (UUID), optional `plan_session_id`, `performed_on`, and ordered `items`. Each item supplies an `exercise_key`, the `plan_item_id` for a planned item, and a list of actual `sets` (objects with `reps`, `weight` plus `weight_unit`, or `duration_s` as applicable). To edit, reuse the workout ID and send the complete updated set list. Omit skipped items. This operation updates the workout log without changing plan status or creating activity reviews.
+
+The local Training API provides `GET /api/training/calendar?month=YYYY-MM`, `GET /api/training/library`, `GET /api/training/sessions/{session_id}`, `GET /api/training/logs/{workout_id}`, and `GET /api/training/progress?exercise={exercise_key}&weeks=12`. `PUT /api/training/logs/{workout_id}` takes the workout payload and calls the manager. The path supplies the UUID. It accepts only same-origin JSON from the loopback dashboard.
+
+`PATCH /api/training/logs/{workout_id}` takes the same payload with exactly one item and calls the manager with `--single-exercise`. It creates or edits sets for a planned exercise by `plan_item_id`, or edits an existing unscheduled item by `workout_item_id` (its `id` in the log response). The first planned exercise save can create the workout log. Later single-exercise saves preserve its date and all other entries.
+
 ## Training-summary input
 
 ```json

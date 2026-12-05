@@ -8,9 +8,15 @@ import sys
 import tempfile
 import unittest
 
-
 ROOT = Path(__file__).resolve().parents[1]
-INITIALIZER = ROOT / ".agents" / "skills" / "initialize-running-project" / "scripts" / "initialize_private_workspace.py"
+INITIALIZER = (
+    ROOT
+    / ".agents"
+    / "skills"
+    / "initialize-running-project"
+    / "scripts"
+    / "initialize_private_workspace.py"
+)
 
 
 class InitializeWorkspaceTest(unittest.TestCase):
@@ -23,8 +29,11 @@ class InitializeWorkspaceTest(unittest.TestCase):
             migrations = project / ".agents" / "running_data" / "migrations"
             scripts.mkdir(parents=True)
             migrations.mkdir(parents=True)
-            shutil.copy2(ROOT / ".agents" / "scripts" / "manage_running_data.py", scripts)
-            shutil.copy2(ROOT / ".agents" / "running_data" / "migrations" / "001_initial.sql", migrations)
+            shutil.copy2(
+                ROOT / ".agents" / "scripts" / "manage_running_data.py", scripts
+            )
+            for migration in (ROOT / ".agents" / "running_data" / "migrations").glob("*.sql"):
+                shutil.copy2(migration, migrations)
 
             result = subprocess.run(
                 [sys.executable, str(INITIALIZER), "--project-root", str(project)],
@@ -39,10 +48,10 @@ class InitializeWorkspaceTest(unittest.TestCase):
             for name in ("runner_profile.md", "running_plan.md", "recovery_metrics.md"):
                 self.assertTrue((docs / name).is_file())
             connection = sqlite3.connect(docs / "running_data.db")
-            count = connection.execute(
-                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
-            ).fetchone()[0]
-            self.assertEqual(count, 13)
+            self.assertEqual(connection.execute("SELECT max(version) FROM schema_migrations").fetchone()[0], 3)
+            self.assertGreater(connection.execute("SELECT count(*) FROM exercises").fetchone()[0], 0)
+            self.assertEqual(connection.execute("SELECT count(*) FROM gym_workouts").fetchone()[0], 0)
+            connection.close()
 
 
 if __name__ == "__main__":

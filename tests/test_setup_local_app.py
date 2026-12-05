@@ -8,7 +8,6 @@ import tempfile
 import unittest
 from unittest import mock
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SETUP_PATH = (
     ROOT
@@ -36,7 +35,11 @@ def make_project(root: Path) -> Path:
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}\n", encoding="utf-8")
-    python = root / ".venv" / ("Scripts/python.exe" if setup_local_app.os.name == "nt" else "bin/python3")
+    python = (
+        root
+        / ".venv"
+        / ("Scripts/python.exe" if setup_local_app.os.name == "nt" else "bin/python3")
+    )
     python.parent.mkdir(parents=True, exist_ok=True)
     python.write_text("", encoding="utf-8")
     return python
@@ -56,7 +59,9 @@ class SetupLocalAppTest(unittest.TestCase):
                 command = [str(part) for part in command]
                 calls.append(command)
                 if command[1:] == ["--version"]:
-                    return subprocess.CompletedProcess(command, 0, stdout="v22.12.0\n", stderr="")
+                    return subprocess.CompletedProcess(
+                        command, 0, stdout="v22.12.0\n", stderr=""
+                    )
                 if command[1:3] == ["-m", "venv"]:
                     python.parent.mkdir(parents=True, exist_ok=True)
                     python.write_text("", encoding="utf-8")
@@ -74,7 +79,12 @@ class SetupLocalAppTest(unittest.TestCase):
                 setup_local_app.setup_local_app(root, runner=runner)
 
         self.assertIn(
-            [setup_local_app.sys.executable, "-m", "venv", str(root.resolve() / ".venv")],
+            [
+                setup_local_app.sys.executable,
+                "-m",
+                "venv",
+                str(root.resolve() / ".venv"),
+            ],
             calls,
         )
 
@@ -87,7 +97,9 @@ class SetupLocalAppTest(unittest.TestCase):
             def runner(command, **kwargs):
                 calls.append([str(part) for part in command])
                 if command[1:] == ["--version"]:
-                    return subprocess.CompletedProcess(command, 0, stdout="v22.12.0\n", stderr="")
+                    return subprocess.CompletedProcess(
+                        command, 0, stdout="v22.12.0\n", stderr=""
+                    )
                 if command[-2:] == ["run", "build"]:
                     built = root / "frontend" / "dist" / "index.html"
                     built.parent.mkdir(parents=True)
@@ -118,14 +130,18 @@ class SetupLocalAppTest(unittest.TestCase):
 
             def runner(command, **kwargs):
                 calls.append(command)
-                return subprocess.CompletedProcess(command, 0, stdout="v20.17.0\n", stderr="")
+                return subprocess.CompletedProcess(
+                    command, 0, stdout="v20.17.0\n", stderr=""
+                )
 
             with mock.patch.object(
                 setup_local_app,
                 "find_commands",
                 return_value=setup_local_app.Commands("node", "npm"),
             ):
-                with self.assertRaisesRegex(setup_local_app.SetupDeferred, "Node 20.17.0 is unsupported"):
+                with self.assertRaisesRegex(
+                    setup_local_app.SetupDeferred, "Node 20.17.0 is unsupported"
+                ):
                     setup_local_app.setup_local_app(root, runner=runner)
 
         self.assertEqual(calls, [["node", "--version"]])
@@ -137,9 +153,13 @@ class SetupLocalAppTest(unittest.TestCase):
 
             def runner(command, **kwargs):
                 if command[1:] == ["--version"]:
-                    return subprocess.CompletedProcess(command, 0, stdout="v22.12.0\n", stderr="")
+                    return subprocess.CompletedProcess(
+                        command, 0, stdout="v22.12.0\n", stderr=""
+                    )
                 if command[-2:] == ["npm", "ci"] or command[:2] == ["npm", "ci"]:
-                    return subprocess.CompletedProcess(command, 9, stdout="", stderr="network")
+                    return subprocess.CompletedProcess(
+                        command, 9, stdout="", stderr="network"
+                    )
                 return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
             with mock.patch.object(

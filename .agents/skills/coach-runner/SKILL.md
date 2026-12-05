@@ -78,6 +78,8 @@ Keep the normalized active block, week, sessions, and session items current, and
 - day-by-day session type, distance/time, pace/HR/RPE guidance, and conditions;
 - the next long-run and quality-session decision.
 
+For each planned training session, include a gradual warm-up with a few comfortable dynamic movements and an easy cooldown with optional gentle holds. The plan manager adds defaults for upcoming sessions. Use explicit `warmup` and `cooldown` steps with illustrated `exercise_key` entries when the session calls for something different. Count existing warm-up or mobility work once, keep the main session target separate, and leave rest and review entries without exercise instructions.
+
 Maintain a rolling development horizon with weekly volume ranges, long-run or endurance progression, workouts, recovery weeks, fueling practice when relevant, strength/cross-training, warning signs, adjustment rules, and a dated reassessment point.
 
 When no race is confirmed:

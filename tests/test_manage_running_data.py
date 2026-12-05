@@ -9,7 +9,6 @@ import sys
 import tempfile
 import unittest
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".agents" / "scripts" / "manage_running_data.py"
 SPEC = importlib.util.spec_from_file_location("manage_running_data", SCRIPT)
@@ -149,7 +148,10 @@ RECOVERY = {
             "resting_hr_bpm": 47,
             "hrv": {"value_ms": 58, "seven_day_average_ms": 56, "status": "balanced"},
             "training_readiness": {"score": 72},
-            "body_battery_stress": {"body_battery": {"daily_high": 85}, "stress": {"avg": 24}},
+            "body_battery_stress": {
+                "body_battery": {"daily_high": 85},
+                "stress": {"avg": 24},
+            },
             "soreness_or_pain": "None.",
             "notes": "Normal recovery.",
             "source": "User daily metrics",
@@ -170,7 +172,10 @@ RECOVERY = {
             "resting_hr_bpm": 49,
             "hrv": {"value_ms": 52, "status": "balanced"},
             "training_readiness": {"score": 60},
-            "body_battery_stress": {"body_battery": {"daily_high": 70}, "stress": {"avg": 30}},
+            "body_battery_stress": {
+                "body_battery": {"daily_high": 70},
+                "stress": {"avg": 30},
+            },
             "soreness_or_pain": "Mild generalized soreness.",
             "illness_or_fatigue": "No illness.",
             "notes": "Keep training easy.",
@@ -189,25 +194,27 @@ class RunningDataTest(unittest.TestCase):
         docs.mkdir()
         (docs / "runner_profile.md").write_text(PROFILE, encoding="utf-8")
         (docs / "running_plan.md").write_text(PLAN, encoding="utf-8")
-        (docs / "recovery_metrics.md").write_text("# Recovery Metrics\n\nLegacy rolling view.\n", encoding="utf-8")
-        (docs / "recovery_metrics_raw.json").write_text(json.dumps(RECOVERY), encoding="utf-8")
+        (docs / "recovery_metrics.md").write_text(
+            "# Recovery Metrics\n\nLegacy rolling view.\n", encoding="utf-8"
+        )
+        (docs / "recovery_metrics_raw.json").write_text(
+            json.dumps(RECOVERY), encoding="utf-8"
+        )
 
     def tearDown(self) -> None:
         self.temp.cleanup()
 
     def test_schema_import_idempotency_and_projections(self) -> None:
         connection = MODULE.connect(self.root)
-        self.assertEqual(MODULE.apply_migrations(connection), [1])
+        self.assertEqual(MODULE.apply_migrations(connection), [1, 2, 3])
         first = MODULE.import_legacy(self.root, connection)
         verified = MODULE.verify_database(connection, expected_recovery=2)
         self.assertEqual(verified["integrity_check"], "ok")
         self.assertEqual(verified["counts"]["recovery_daily"], 2)
         self.assertEqual(first["source_recovery_entries"], 2)
 
-        table_count = connection.execute(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
-        ).fetchone()[0]
-        self.assertEqual(table_count, 13)
+        self.assertEqual(verified["counts"]["gym_workouts"], 0)
+        self.assertGreater(verified["counts"]["exercises"], 0)
 
         before = verified["counts"]
         MODULE.import_legacy(self.root, connection)
@@ -221,20 +228,32 @@ class RunningDataTest(unittest.TestCase):
         connection.rollback()
 
         MODULE.render_all(self.root, connection)
-        compact_profile = (self.root / "docs" / "runner_profile.md").read_text(encoding="utf-8")
-        compact_plan = (self.root / "docs" / "running_plan.md").read_text(encoding="utf-8")
-        compact_recovery = (self.root / "docs" / "recovery_metrics.md").read_text(encoding="utf-8")
+        compact_profile = (self.root / "docs" / "runner_profile.md").read_text(
+            encoding="utf-8"
+        )
+        compact_plan = (self.root / "docs" / "running_plan.md").read_text(
+            encoding="utf-8"
+        )
+        compact_recovery = (self.root / "docs" / "recovery_metrics.md").read_text(
+            encoding="utf-8"
+        )
         self.assertNotIn("## Data Processed", compact_profile)
         self.assertNotIn("## Current 7-Day Adjustment", compact_plan)
         self.assertIn("docs/running_data.db", compact_recovery)
         connection.close()
 
     def test_archive_is_checksum_verified_and_recoverable(self) -> None:
-        original_hash = MODULE.sha256_file(self.root / "docs" / "recovery_metrics_raw.json")
+        original_hash = MODULE.sha256_file(
+            self.root / "docs" / "recovery_metrics_raw.json"
+        )
         archive, manifest = MODULE.archive_sources(self.root)
         self.assertFalse((self.root / "docs" / "recovery_metrics_raw.json").exists())
-        self.assertEqual(MODULE.sha256_file(archive / "recovery_metrics_raw.json"), original_hash)
-        self.assertEqual(manifest["files"]["recovery_metrics_raw.json"]["sha256"], original_hash)
+        self.assertEqual(
+            MODULE.sha256_file(archive / "recovery_metrics_raw.json"), original_hash
+        )
+        self.assertEqual(
+            manifest["files"]["recovery_metrics_raw.json"]["sha256"], original_hash
+        )
         self.assertTrue((archive / "manifest.json").is_file())
 
     def test_current_write_interfaces(self) -> None:
@@ -242,72 +261,111 @@ class RunningDataTest(unittest.TestCase):
         MODULE.apply_migrations(connection)
         MODULE.import_legacy(self.root, connection)
 
-        MODULE.set_profile_section(connection, "Runner Profile", "First version.", "2026-01-08", "test:profile:1")
-        MODULE.set_profile_section(connection, "Runner Profile", "Corrected version.", "2026-01-08", "test:profile:2")
+        MODULE.set_profile_section(
+            connection,
+            "Runner Profile",
+            "First version.",
+            "2026-01-08",
+            "test:profile:1",
+        )
+        MODULE.set_profile_section(
+            connection,
+            "Runner Profile",
+            "Corrected version.",
+            "2026-01-08",
+            "test:profile:2",
+        )
         current = connection.execute(
             "SELECT value_text FROM v_current_profile WHERE entry_key = 'profile-section:runner-profile'"
         ).fetchall()
         self.assertEqual([row[0] for row in current], ["Corrected version."])
 
-        event_id = MODULE.upsert_event_payload(connection, {
-            "name": "Confirmed 10K",
-            "event_date": "2026-04-01",
-            "event_type": "road_race",
-            "distance_m": 10000,
-            "status": "confirmed",
-        })
-        plan_result = MODULE.upsert_plan_payload(connection, {
-            "replace_active": True,
-            "block": {
-                "event_id": event_id,
-                "name": "10K Build",
-                "objective": "Build repeatable threshold volume.",
-                "starts_on": "2026-02-01",
-                "ends_on": "2026-03-29",
-                "status": "active",
-                "reassess_on": "2026-02-22",
+        event_id = MODULE.upsert_event_payload(
+            connection,
+            {
+                "name": "Confirmed 10K",
+                "event_date": "2026-04-01",
+                "event_type": "road_race",
+                "distance_m": 10000,
+                "status": "confirmed",
             },
-            "weeks": [{
+        )
+        plan_result = MODULE.upsert_plan_payload(
+            connection,
+            {
+                "replace_active": True,
+                "block": {
+                    "event_id": event_id,
+                    "name": "10K Build",
+                    "objective": "Build repeatable threshold volume.",
+                    "starts_on": "2026-02-01",
+                    "ends_on": "2026-03-29",
+                    "status": "active",
+                    "reassess_on": "2026-02-22",
+                },
+                "weeks": [
+                    {
+                        "starts_on": "2026-02-02",
+                        "ends_on": "2026-02-08",
+                        "status": "planned",
+                        "sessions": [
+                            {
+                                "planned_date": "2026-02-03",
+                                "session_type": "easy_run",
+                                "title": "Easy run",
+                                "items": [
+                                    {
+                                        "item_type": "continuous",
+                                        "instructions": "Run conversationally.",
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
+        self.assertEqual(plan_result["plan_sessions"], 1)
+        MODULE.record_plan_adjustment(
+            connection,
+            {
+                "reason": "Schedule change",
+                "decision": "Move the easy run one day.",
+                "source_ref": "test:adjustment:1",
+            },
+        )
+        MODULE.record_summary_payload(
+            connection,
+            {
+                "period_type": "week",
                 "starts_on": "2026-02-02",
                 "ends_on": "2026-02-08",
-                "status": "planned",
-                "sessions": [{
-                    "planned_date": "2026-02-03",
-                    "session_type": "easy_run",
-                    "title": "Easy run",
-                    "items": [{"item_type": "continuous", "instructions": "Run conversationally."}],
-                }],
-            }],
-        })
-        self.assertEqual(plan_result["plan_sessions"], 1)
-        MODULE.record_plan_adjustment(connection, {
-            "reason": "Schedule change",
-            "decision": "Move the easy run one day.",
-            "source_ref": "test:adjustment:1",
-        })
-        MODULE.record_summary_payload(connection, {
-            "period_type": "week",
-            "starts_on": "2026-02-02",
-            "ends_on": "2026-02-08",
-            "run_count": 3,
-            "distance_m": 15000,
-            "key_takeaway": "Completed as planned.",
-        })
-        MODULE.upsert_activity_from_mapping(connection, "2026-02-03", {
-            "source_activity_id": "test:activity:1",
-            "started_at": "2026-02-03T07:00:00-08:00",
-            "distance_m": 5000,
-            "duration_s": 1800,
-            "avg_hr_bpm": 145,
-            "avg_pace_sec_per_km": 360,
-            "rpe": 3,
-            "outcome": "Controlled easy run.",
-        })
+                "run_count": 3,
+                "distance_m": 15000,
+                "key_takeaway": "Completed as planned.",
+            },
+        )
+        MODULE.upsert_activity_from_mapping(
+            connection,
+            "2026-02-03",
+            {
+                "source_activity_id": "test:activity:1",
+                "started_at": "2026-02-03T07:00:00-08:00",
+                "distance_m": 5000,
+                "duration_s": 1800,
+                "avg_hr_bpm": 145,
+                "avg_pace_sec_per_km": 360,
+                "rpe": 3,
+                "outcome": "Controlled easy run.",
+            },
+        )
         connection.commit()
         verified = MODULE.verify_database(connection)
         self.assertEqual(verified["integrity_check"], "ok")
         self.assertEqual(
-            connection.execute("SELECT distance_m FROM activity_reviews WHERE source_activity_id = 'test:activity:1'").fetchone()[0],
+            connection.execute(
+                "SELECT distance_m FROM activity_reviews WHERE source_activity_id = 'test:activity:1'"
+            ).fetchone()[0],
             5000,
         )
 
@@ -349,7 +407,9 @@ class RunningDataTest(unittest.TestCase):
                 ("2026-01-09",),
             ).fetchone()
         self.assertEqual(stored, (425, 79))
-        projection = (self.root / "docs" / "recovery_metrics.md").read_text(encoding="utf-8")
+        projection = (self.root / "docs" / "recovery_metrics.md").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("2026-01-09", projection)
 
 
