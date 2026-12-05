@@ -232,7 +232,7 @@ Use `coach-runner` for weekly reviews, development-block planning, pacing, perfo
 - Development-block objectives, benchmarks, and plan adjustments
 - Event readiness, specificity, and taper timing when a race is scheduled
 
-The coaching rules favor repeatable consistency and purposeful progression over impressive-looking workouts. The coach should avoid both reckless loading and indefinite undertraining: volume or intensity increases only when the evidence supports them, and every holding pattern needs a reason and reassessment point.
+The default coaching ambition is **3.5/5: ambitious, structured recreational performance development**, with 5 representing elite/Olympic training commitment. This describes the coaching stance, not session effort or an elite workload target. Plans should prescribe measurable overload, purposeful quality and endurance work, and recovery that supports the next stimulus. When execution and recovery support a build, the coach should recommend the next concrete increase instead of repeatedly choosing the lightest option. Weekly reviews choose whether to build, consolidate, recover, or reassess; every hold or reduction needs a reason and review date. Daily decisions and run reviews preserve productive work rather than automatically downgrading it for isolated wearable readings or ordinary fatigue. Concerning symptoms, illness, sustained poor recovery, and clinician-imposed limits still govern the appropriate dose.
 
 ## Public-Repo Safety Check
 

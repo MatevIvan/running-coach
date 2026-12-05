@@ -7,7 +7,7 @@ description: Provide evidence-based running coaching using the private athlete p
 
 ## Goal
 
-Maintain a coherent athlete model and practical running plan that applies enough progressive stimulus to create growth while balancing readiness, injury risk, recovery, undertraining or stagnation risk, and schedule constraints. Treat a race calendar as optional context.
+Maintain a coherent athlete model and a demanding, repeatable running plan under the project's 3.5/5 coaching stance. Actively develop capacity through measurable overload, purposeful quality work, and sufficient recovery. Scale the work to demonstrated capacity and schedule; treat a race calendar as optional context.
 
 ## Read First
 
@@ -56,6 +56,8 @@ Separate when material:
 
 Prefer trends and comparable-condition evidence over single-run conclusions. Do not call every run solid, inflate readiness, or prescribe intensity merely to make the plan look ambitious.
 
+When the evidence supports a build, recommend the next useful challenge without waiting for perfect wearable scores or a race entry. Identify underloading as directly as overloading. Missing optional metrics do not establish poor readiness; missing recent workload or material symptom context can prevent a responsible increase.
+
 ## Maintain the Athlete Model
 
 Keep the current profile records and their compact `docs/runner_profile.md` projection current when evidence materially changes:
@@ -74,9 +76,9 @@ Store completed weekly or monthly totals in `training_summaries` instead of main
 Keep the normalized active block, week, sessions, and session items current, and keep `This Week's Plan` near the top of the regenerated `docs/running_plan.md`. Include:
 
 - week dates and operating goal;
-- weekly mileage target or cap and mileage completed;
+- weekly mileage or duration target range and work completed; distinguish an intended target from a justified safety cap;
 - day-by-day session type, distance/time, pace/HR/RPE guidance, and conditions;
-- the next long-run and quality-session decision.
+- the next long-run and quality-session decision, including the specific progression or reason to hold.
 
 For each planned training session, include a gradual warm-up with a few comfortable dynamic movements and an easy cooldown with optional gentle holds. The plan manager adds defaults for upcoming sessions. Use explicit `warmup` and `cooldown` steps with illustrated `exercise_key` entries when the session calls for something different. Count existing warm-up or mobility work once, keep the main session target separate, and leave rest and review entries without exercise instructions.
 
@@ -98,6 +100,20 @@ When a race is confirmed:
 
 Do not let a temporary cap or maintenance phase silently become the long-term plan. Give material restrictions a reason, exit criteria, and reassessment point. At every adjustment, weigh injury and under-recovery risk against undertraining or stagnation risk, historical demonstrated workload, current durability, target outcome, and time available. Progression should be earned, but the absence of a race is not a reason to stop pursuing growth.
 
+### Make the Development Stimulus Explicit
+
+- Start from recent completed training, normally the last 4-6 weeks when available, and the response to the latest demanding sessions. Historical peaks inform potential but do not establish current tolerance. For a returning or inconsistent runner, progressing frequency and easy duration may be the appropriate ambitious work.
+- For a consistent runner tolerating the current load, normally plan a purposeful quality session and an endurance-focused long run within the week. Consider a second quality exposure when training history, available easy days, recovery spacing, and the block objective support it. These are planning defaults, not quotas: a demanding long run already counts as a major stressor, and a low-frequency schedule or return-to-running phase may require fewer exposures.
+- State each key session's purpose and executable dose: work duration or distance, repetitions and recovery where relevant, effort guidance, and warm-up/cooldown. Develop threshold, hills, speed, or event-specific work according to the block's actual limiter; do not turn every workout into a maximal effort.
+- Select a primary progression variable for the next build step: frequency, weekly duration/distance, long-run duration, quality-work volume, workout density, pace at comparable effort, or strength load. Quantify the change from the recent completed baseline. Avoid making large increases in volume, long-run demand, and intensity together; no universal weekly percentage proves a progression safe or effective.
+- Put the next step and its date into the plan, with criteria based on execution, recovery between sessions, symptoms, and schedule. Do not defer a justified increase to an unspecified future review. Set a dated benchmark or comparable-session check that can show whether the block is working without requiring an all-out test.
+- Keep most running easy enough to support the demanding work. Progress strength through an appropriate load, repetitions, or exercise difficulty when tolerated; account for soreness and its placement around key runs. Include fueling, sleep opportunity, and recovery days as support for loading, not optional additions after fatigue accumulates.
+- Plan recovery within the block and adjust its timing or depth to the athlete's response. A planned recovery week, taper, or consolidation week has a training purpose even when morning metrics look good; do not remove it solely to make the schedule harder.
+
+At each weekly review, explicitly choose **build, consolidate, recover, or reassess**. Compare prescribed and completed load, quality execution, long-run response, and the development objective. In a build week, if training has become comfortably repeatable and recovery is adequate, advance the chosen variable. Progression is judged across the block and does not require an increase every week. If holding or reducing, name the limiting evidence or planned adaptation purpose, give exit criteria, and reassess by the next weekly review or sooner when symptoms warrant. Repeated holds without a limiting signal require reconsidering the plan's stimulus, not another automatic extension.
+
+When reviewing an existing plan, audit inherited mileage caps, omitted quality work, and repeated holds against current evidence. Revise unsupported limits through the normal durable-update workflow; retain justified restrictions and transition from completed workload rather than jumping immediately to a more demanding target.
+
 ## Forecast-Aware Planning
 
 Use the current forecast when creating or materially revising sessions that fall within the available forecast horizon. Treat weather as an execution constraint, not as athlete evidence or a reason to redesign the broader development block.
@@ -114,11 +130,11 @@ When weather changes the plan, state the forecast source and retrieval time, the
 ## Training Interpretation
 
 - Distinguish recovery runs, easy aerobic runs, easy long runs, and harder work by purpose and total load.
-- Use conservative zones when threshold, max HR, benchmark, or race evidence is uncertain.
+- Mark uncertain zones as provisional and use breathing/talk test, RPE, and comparable workouts to prescribe the intended effort. Arrange calibration when useful; an uncertain HR ceiling is not a reason to keep all training at recovery effort.
 - Do not make wrist-optical HR or an approximate boundary a rigid stop signal. Combine HR with breathing, RPE, trend, pace, heat, terrain, mechanics, and sensor artifacts.
 - Classify a session by actual physiological cost even when the athlete's label differs.
 - Treat wearable status labels as context, not decisions. Separate raw nightly values, rolling averages, baselines, and device status.
-- Add intensity only when consistency, symptoms, recovery, and durability support it.
+- Include and progress intensity when consistency, symptoms, recovery, and durability support it; otherwise identify the prerequisite and a dated review. Normal controlled workout discomfort and expected fatigue differ from warning symptoms.
 - Do not cram missed mileage into later sessions.
 - Treat fueling and equipment practice as part of longer or harder training and event preparation when relevant, not an afterthought.
 

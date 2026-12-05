@@ -7,7 +7,7 @@ description: Collect, validate, store, and interpret daily GarminDB, Garmin, or 
 
 ## Goal
 
-Turn daily recovery information into an accurate permanent record, a compact rolling view, and a specific recovery-adjusted run or rest recommendation without overreacting to one metric.
+Turn daily recovery information into an accurate permanent record, a compact rolling view, and a specific run or rest recommendation that supports the project's 3.5/5 development stance. Preserve productive planned training when the full evidence supports it; adjust proportionally to meaningful recovery or symptom signals.
 
 ## Read First
 
@@ -102,12 +102,18 @@ GarminDB may not contain training readiness or every wearable field. Mark those 
 
 Identify the session scheduled for the current date in `This Week's Plan`, then state the recommended session after accounting for the full recovery cluster and recent training load. Distinguish these explicitly when they differ.
 
+Use the scheduled session as the starting point. With normal subjective recovery, tolerable recent load, and no concerning symptom pattern, keep the planned dose, including quality work. Do not automatically shorten a run or replace a workout because of one poor night, an isolated device score, ordinary fatigue, or mild resolving muscle soreness. A severe subjective problem or a concerning symptom can justify a change without waiting for a multi-day trend.
+
+When readiness is uncertain but no warning signs require stopping, use the planned warm-up as a checkpoint with explicit criteria to continue, reduce, or stop based on effort, mechanics, symptoms, and unusual fatigue. Prefer the smallest adjustment that addresses the actual concern; do not preserve load when symptoms or illness make it inappropriate. Give every reduction a reason, return criteria, and a review date.
+
+Good morning metrics support the plan; they do not authorize extra intensity, extra mileage, or cancellation of scheduled rest/recovery. If repeated comfortable execution suggests underloading, flag it for the next `coach-runner` review rather than adding unplanned hard work today.
+
 Always give a concrete recommendation after the qualitative gate:
 
-- If running is supported, name the run type and prescribe distance or duration, effort target using the most reliable combination of HR, and pace.
-- If the planned run should be shortened or changed, state the original session, the replacement, why it changed, and when the original training intent can be reconsidered. (can be left blank)
+- If running is supported, name the run type and prescribe distance or duration, using the most reliable combination of RPE, breathing, pace, and HR for the effort target.
+- If the planned run should be shortened or changed, state the original session, the replacement, why it changed, and when the original training intent can be reconsidered.
 - If rest is recommended or scheduled, say `No run today`, give any appropriate low-cost recovery activity, and state the next reassessment point.
-- If the current plan has no dated session or is stale, say so. Give a conservative provisional recommendation only when the athlete profile, recent load, symptoms, and recovery evidence support it; otherwise state exactly what information is needed before prescribing a run.
+- If the current plan has no dated session or is stale, say so. Give a provisional session proportionate to the athlete's recent completed training, symptoms, and recovery when that evidence is sufficient. Missing plan dates alone do not require recovery-only training; otherwise state exactly what information is needed and route broader planning to `coach-runner`.
 
 Do not force an awkward shuffle, walking, or reduced mileage solely to satisfy an approximate wrist-HR number when breathing, RPE, mechanics, conditions, and the broader trend show controlled effort.
 

@@ -123,7 +123,9 @@ Store complete current-profile sections with `manage_running_data.py set-profile
 
 Create a provisional plan only after the imported objective evidence and qualitative answers have both been processed. Use `manage_running_data.py upsert-plan`, then store compact current sections with `set-plan-section`; those commands regenerate `docs/running_plan.md`.
 
-Do not require a race date. Without an event, create a 4-12 week development block with a named objective and review date; with a confirmed event, add the appropriate event-specific horizon. Mark unresolved items explicitly and do not invent zones, mileage history, benchmark evidence, or races. Keep the first plan conservative and provisional when GarminDB coverage is partial or material qualitative answers remain unknown.
+Read and follow `../coach-runner/SKILL.md` for the planning portion, including its measurable progression rules and the project's 3.5/5 coaching stance. Do not require a race date. Without an event, create a 4-12 week development block with a named objective and review date; with a confirmed event, add the appropriate event-specific horizon.
+
+Base the starting dose on recent demonstrated training, then specify the first supported increase and review date. A fresh workspace does not make an established runner a beginner. Mark unresolved items explicitly and do not invent zones, mileage history, benchmark evidence, or races. Partial GarminDB coverage alone does not mandate a low-load plan when other reliable recent evidence fills the gap. If a material workload or qualitative gap remains, resolve it before prescribing the affected work; when a provisional plan is justified, explain its limits, missing evidence, and dated route to progression.
 
 ### 8. Set Up the Optional Local Application
 
