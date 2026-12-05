@@ -133,6 +133,8 @@ Never substitute root example files.
   - an easy long run is a major durability stimulus;
   - a short run can still be moderate or hard.
 - Evaluate pacing discipline, HR behavior, cadence/form indicators, aerobic efficiency, durability, and recovery cost.
+- Evaluate the development stimulus as well as restraint: was the assigned dose completed, appropriately challenging, or repeatedly too light for the current objective? Apply the project's 3.5/5 stance to the training pattern, not to the effort of every run. A deliberately easy or recovery run can fully meet its purpose without being made harder.
+- Distinguish expected workout effort and transient muscle fatigue from disproportionate cost, deteriorating mechanics, or concerning symptoms. Hard work that was executed as intended is not itself a reason to downgrade the next week.
 - Interpret wrist HR with pace, breathing, RPE, heat, terrain, mechanics, and possible cadence lock. Do not use an approximate HR boundary as an automatic stop signal.
 - Classify symptoms precisely:
   - stable mild discomfort resolving within hours and absent the next morning is a monitoring signal;
@@ -151,6 +153,7 @@ Never substitute root example files.
 
 - Decide whether the next run should be kept, modified, or skipped.
 - Check the next 7 days for both injury/under-recovery risk and undertraining risk.
+- Preserve the planned progression after a well-tolerated run. When repeated comparable sessions and recovery support more demand, specify the next useful increase through `coach-runner`'s planning rules. One fast run or low HR reading alone does not justify accelerating the block; one ordinary tiring run or approximate HR-zone overshoot does not justify an automatic cutback.
 - Give any restriction a reason, exit criteria, and reassessment point.
 - Update normalized plan rows and append a plan adjustment when the activity materially changes the remaining week, mileage target, next workout, long run, recovery need, symptom handling, or progress toward the current development objective. Regenerate the compact plan through the shared manager.
 - Version the relevant current profile section or add a measurement when the activity materially changes the athlete model, zones, durability, pacing/HR interpretation, strengths, weaknesses, or risk. Regenerate the compact profile through the shared manager.
