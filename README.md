@@ -42,7 +42,7 @@ Important: `.gitignore` prevents untracked files from being added normally, but 
 ├── docs/                             # Private local workspace; never committed
 │   ├── runner_profile.md             # Living athlete model
 │   ├── running_plan.md               # Active plan, current week, and development horizon
-│   ├── running_data.db                # Durable recovery, profile, activity, and plan history
+│   ├── running_data.db                # Durable recovery, profile, activity, plan, and workout history
 │   ├── recovery_metrics.md           # Rolling 14-day recovery view
 │   ├── activities/                   # New FIT/GPX activities
 │   └── ...                           # Exports, reports, screenshots, and notes
@@ -55,36 +55,34 @@ The root example files are documentation only. `AGENTS.md` explicitly prohibits 
 
 ### Frontend Organization
 
-As the local interface grows, organize `frontend/src/` by feature. Treat this as a target pattern rather than a requirement to create empty directories; add each page, component, and supporting module only when it is needed.
+The local interface keeps page state in each feature and shared presentation pieces in `components/`.
 
 ```text
 frontend/src/
 ├── app/
 │   ├── App.tsx
-│   └── router.tsx
+│   └── paths.ts
 ├── features/
-│   ├── dashboard/
-│   │   ├── DashboardPage.tsx
-│   │   ├── components/
-│   │   └── DashboardPage.test.tsx
+│   ├── plan/
+│   │   ├── PlanPage.tsx
+│   │   └── PlanSections.tsx
+│   ├── progress/
+│   │   ├── ProgressPage.tsx
+│   │   └── ProgressSections.tsx
 │   ├── activities/
 │   │   ├── ActivitiesPage.tsx
-│   │   └── components/
-│   ├── recovery/
-│   ├── training-plan/
-│   └── profile/
+│   │   └── ActivityComponents.tsx
+│   └── other/
+│       ├── OtherPage.tsx
+│       └── OtherSections.tsx
 ├── components/
-│   ├── ui/
-│   └── layout/
+│   └── ui.tsx
 ├── api/
-│   ├── client.ts
-│   └── health.ts
-├── hooks/
-├── lib/
+│   └── client.ts
 └── index.css
 ```
 
-A feature owns its route-level pages and feature-specific components, API code, types, and tests. Put only genuinely reusable interface elements in `components/`, application setup and routing in `app/`, shared backend clients in `api/`, reusable hooks in `hooks/`, and framework-independent helpers in `lib/`.
+A feature owns its page state and feature-specific sections. Shared panels, headers, filters, and metric cells live in `components/ui.tsx`. Tailwind utilities style the components; `index.css` contains the Tailwind import, design tokens in `@theme`, and global element rules. Change a shared token or component to update its related views without editing each page.
 
 ## How Agent Instructions Work
 
@@ -162,6 +160,22 @@ npm start
 ```
 
 Open `http://127.0.0.1:8000`. To open the default browser automatically, use `npm start -- --open`. Press `Ctrl+C` in the terminal to stop the application. To use another port, run `npm start -- --port PORT` and open the printed URL.
+
+### Local dashboard
+
+**Plan** (`/plan`) shows the active block and two weeks. **Training** (`/training`) shows the monthly plan, exercise cues and muscle maps. Log scheduled or unscheduled strength and mobility workouts there. **Progress** (`/progress`) shows running and cardio charts as well as strength and mobility history from saved sets. **Activities** (`/activities`) shows GarminDB history with detail pages at `/activities/{garmin:id}`. **Other** (`/other`) shows sleep, recovery and running totals. Each page can be opened directly, and `/` opens Plan.
+
+For an existing installation, run the manager upgrade and link the exercise library and preparation steps to the active plan. These commands preserve the schedule and can be rerun. Use `py -3` or `python` in place of `python3` on Windows as needed.
+
+```bash
+python3 .agents/scripts/manage_running_data.py --project-root . init
+python3 .agents/scripts/manage_running_data.py --project-root . link-gym-plan
+python3 .agents/scripts/manage_running_data.py --project-root . link-plan-preparation
+```
+
+The frontend uses explicit same-origin APIs for Plan, Training, Progress, Activities and Other. Workout log saves go through the running data manager. Coaching workflows continue to own the planned schedule and GarminDB sync. The API uses meters for distances and elevation and seconds for durations. It protects raw location data and private file paths.
+
+Activities without detailed records remain visible as **Summary only**. Charts, best efforts, and running totals exclude them until their record coverage is verified. Race estimates extrapolate from recent recorded efforts, including training efforts, and do not establish event readiness. Missing private databases produce an unavailable state rather than synthetic data.
 
 If the private database or current projections do not exist, the agent must report that live athlete data is unavailable. It must never fall back to the synthetic examples.
 

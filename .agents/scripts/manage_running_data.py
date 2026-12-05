@@ -7,6 +7,7 @@ import argparse
 import calendar
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -15,6 +16,7 @@ import sqlite3
 import sys
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable
+from uuid import UUID
 
 
 DB_NAME = "running_data.db"
@@ -800,6 +802,9 @@ def verify_database(connection: sqlite3.Connection, expected_recovery: int | Non
         "schema_migrations", "recovery_daily", "recovery_observations", "profile_entries",
         "profile_measurements", "events", "training_summaries", "activity_reviews",
         "training_blocks", "plan_weeks", "plan_sessions", "plan_items", "plan_adjustments",
+        "exercises", "muscle_groups", "exercise_muscles", "plan_item_exercises",
+        "gym_workouts", "gym_workout_items", "gym_workout_sets",
+        "plan_session_preparation",
     ]
     counts = {table: connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in tables}
     duplicate_recovery = connection.execute(
@@ -913,6 +918,19 @@ def render_plan(root: Path, connection: sqlite3.Connection) -> None:
         row = by_reason.get(title)
         if row and row["decision"].strip():
             lines.extend([f"## {title}", "", row["decision"].strip(), ""])
+    if connection.execute(
+        """SELECT 1 FROM plan_session_preparation p JOIN plan_sessions s USING (session_id)
+           JOIN plan_weeks w USING (week_id) JOIN training_blocks b USING (block_id)
+           WHERE b.status = 'active' AND s.planned_date >= ? LIMIT 1""",
+        (date.today().isoformat(),),
+    ).fetchone():
+        lines.extend([
+            "## Warm-up and Cooldown", "",
+            "Open a scheduled session in Training for illustrated preparation and cooldown steps. "
+            "Use the warm-up already prescribed in the session, count repeated mobility once, and keep "
+            "post-workout stretches gentle and optional. The session’s main distance, effort and duration targets still apply.",
+            "",
+        ])
     (root / "docs" / "running_plan.md").write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
 
 
@@ -1271,8 +1289,357 @@ def upsert_plan_payload(connection: sqlite3.Connection, payload: dict[str, Any])
                     ),
                 )
                 counts["plan_items"] += 1
+                if "exercise_keys" in item:
+                    item_id = connection.execute(
+                        "SELECT item_id FROM plan_items WHERE session_id = ? AND sequence_no = ?",
+                        (session_id, sequence_no),
+                    ).fetchone()[0]
+                    set_exercise_options(connection, item_id, item["exercise_keys"])
+            if status in ("active", "planned") and session["planned_date"] >= date.today().isoformat():
+                if session.get("status") not in ("completed", "superseded", "cancelled", "canceled", "skipped"):
+                    fill_session_preparation(connection, session_id, session["session_type"], session)
     counts["block_id"] = block_id
     return counts
+
+
+def set_exercise_options(connection: sqlite3.Connection, item_id: int, keys: Any) -> None:
+    if (not isinstance(keys, list) or any(not isinstance(key, str) for key in keys)
+            or len(keys) != len(set(keys))):
+        raise ValueError("exercise_keys must be an ordered list of distinct exercise keys")
+    for key in keys:
+        if not connection.execute("SELECT 1 FROM exercises WHERE exercise_key = ?", (key,)).fetchone():
+            raise ValueError(f"Unknown exercise key: {key}")
+    connection.execute("DELETE FROM plan_item_exercises WHERE plan_item_id = ?", (item_id,))
+    connection.executemany(
+        "INSERT INTO plan_item_exercises VALUES (?, ?, ?)",
+        ((item_id, key, order) for order, key in enumerate(keys, 1)),
+    )
+
+
+def preparation_defaults(session_type: str) -> dict[str, tuple[tuple[str | None, str], ...]]:
+    if session_type in ("rest", "review"):
+        return {}
+    ankle_rocks = ("ankle-rock", "Do 5–8 slow ankle rocks per side within a comfortable range.")
+    calf_stretch = ("calf-stretch", "Optional: hold a gentle calf stretch for 20–30 seconds per side.")
+    hip_stretch = ("hip-flexor-stretch", "Optional: hold a gentle hip flexor stretch for 20–30 seconds per side.")
+    if session_type == "strength":
+        return {
+            "warmup": (
+                (None, "Use the session’s easy warm-up. If no timing is listed, start with about 5 minutes of easy movement, then rehearse the first lift without a load or with a light load."),
+                ("wall-hip-hinge", "Rehearse 5–8 easy hip hinges before lower-body work."),
+            ),
+            "cooldown": (
+                (None, "Finish with a few minutes of easy walking or movement."),
+                hip_stretch, calf_stretch,
+            ),
+        }
+    if session_type == "mobility":
+        return {
+            "warmup": (
+                (None, "Begin with a few minutes of easy walking if you have been sitting."),
+                ("ankle-rock", "Start with the easy ankle rocks already in the routine. Do them once."),
+            ),
+            "cooldown": (
+                (None, "Finish with easy movement and relaxed breathing."),
+                ("calf-stretch", "Use the gentle calf stretch already in the routine, if included. Skip an extra hold if you already did it."),
+            ),
+        }
+    return {
+        "warmup": (
+            (None, "Use the prescribed warm-up, if listed. Otherwise start with about 5 minutes at an easier pace, such as walking before a run. Count this once."),
+            ankle_rocks,
+        ),
+        "cooldown": (
+            (None, "Ease down gradually. Use the prescribed cool-down, or finish with a few minutes at an easier pace, such as walking after a run."),
+            calf_stretch, hip_stretch,
+        ),
+    }
+
+
+def fill_session_preparation(
+    connection: sqlite3.Connection, session_id: int, session_type: str, overrides: dict | None = None,
+) -> int:
+    added = 0
+    for phase, defaults in preparation_defaults(session_type).items():
+        if overrides is not None and phase in overrides:
+            items = overrides[phase]
+            if not isinstance(items, list) or not items:
+                raise ValueError(f"{phase} requires a nonempty list of steps")
+            steps = []
+            for item in items:
+                if (not isinstance(item, dict) or not isinstance(item.get("instructions"), str)
+                        or not item["instructions"].strip()):
+                    raise ValueError(f"Each {phase} step requires instructions")
+                key = item.get("exercise_key")
+                if key is not None and (not isinstance(key, str) or not connection.execute(
+                    "SELECT 1 FROM exercises WHERE exercise_key = ?", (key,),
+                ).fetchone()):
+                    raise ValueError(f"Unknown exercise key in {phase}")
+                steps.append((key, item["instructions"].strip()))
+            connection.execute(
+                "DELETE FROM plan_session_preparation WHERE session_id = ? AND phase = ?", (session_id, phase),
+            )
+        elif connection.execute(
+            "SELECT 1 FROM plan_session_preparation WHERE session_id = ? AND phase = ?", (session_id, phase),
+        ).fetchone():
+            continue
+        else:
+            steps = defaults
+        connection.executemany(
+            """INSERT INTO plan_session_preparation(session_id, phase, sequence_no, exercise_key, instructions)
+               VALUES (?, ?, ?, ?, ?)""",
+            ((session_id, phase, order, key, advice) for order, (key, advice) in enumerate(steps, 1)),
+        )
+        added += len(steps)
+    return added
+
+
+def link_plan_preparation(connection: sqlite3.Connection, starts_on: date) -> dict[str, int]:
+    sessions = connection.execute(
+        """SELECT s.session_id, s.session_type
+           FROM plan_sessions s JOIN plan_weeks w USING (week_id)
+           JOIN training_blocks b USING (block_id)
+           WHERE b.status = 'active' AND s.planned_date >= ?
+             AND s.status NOT IN ('completed', 'superseded', 'cancelled', 'canceled', 'skipped')
+             AND s.session_type NOT IN ('rest', 'review')""",
+        (starts_on.isoformat(),),
+    ).fetchall()
+    counts = [fill_session_preparation(connection, row["session_id"], row["session_type"]) for row in sessions]
+    return {"sessions_updated": sum(count > 0 for count in counts), "steps_added": sum(counts)}
+
+
+LEGACY_STRENGTH_OPTIONS = {
+    "chair sit-to-stand or goblet box squat": ["chair-sit-to-stand", "goblet-box-squat"],
+    "wall hip hinge or dumbbell romanian deadlift": ["wall-hip-hinge", "dumbbell-rdl"],
+    "counter push-up or dumbbell chest press": ["counter-push-up", "dumbbell-chest-press"],
+    "supported dumbbell/backpack row or cable row": ["dumbbell-row", "backpack-row", "cable-row"],
+    "supported standing calf raise": ["standing-calf-raise"],
+    "dead bug with slow exhale and controlled reach": ["dead-bug"],
+    "supported low step-up or shallow supported split squat": ["low-step-up", "supported-split-squat", "chair-sit-to-stand"],
+    "glute bridge or lightly loaded bridge": ["glute-bridge", "loaded-glute-bridge"],
+    "incline push-up or seated dumbbell shoulder press": ["incline-push-up", "seated-shoulder-press"],
+    "lat pulldown or supported dumbbell/backpack row": ["lat-pulldown", "dumbbell-row", "backpack-row"],
+    "supported bent-knee calf raise or seated calf raise": ["bent-knee-calf-raise", "seated-calf-raise"],
+    "bird dog or side plank from knees": ["bird-dog", "knee-side-plank"],
+}
+
+LEGACY_MOBILITY_ITEMS = (
+    ("6–8 ankle rocks per side", ["ankle-rock"]),
+    ("One gentle 20–30 second hip flexor stretch per side", ["hip-flexor-stretch"]),
+    ("One gentle 20–30 second calf stretch per side", ["calf-stretch"]),
+    ("5–8 easy cat-cow reps or open-book rotations per side", ["cat-cow", "open-book"]),
+)
+
+
+def link_gym_plan(connection: sqlite3.Connection) -> dict[str, int]:
+    """Link recognized exercise prescriptions without changing session dates or status."""
+    counts = {"linked_strength_items": 0, "added_mobility_items": 0, "unmatched_strength_items": 0}
+    sessions = connection.execute(
+        """SELECT s.session_id, s.session_type, s.notes
+           FROM plan_sessions s JOIN plan_weeks w USING (week_id)
+           JOIN training_blocks b USING (block_id)
+           WHERE b.status = 'active' AND s.session_type IN ('strength', 'mobility')
+             AND s.status NOT IN ('superseded', 'cancelled')"""
+    ).fetchall()
+    for session in sessions:
+        items = connection.execute(
+            """SELECT i.item_id, i.instructions, EXISTS (
+                   SELECT 1 FROM plan_item_exercises x WHERE x.plan_item_id = i.item_id
+               ) AS linked FROM plan_items i WHERE i.session_id = ?""",
+            (session["session_id"],),
+        ).fetchall()
+        if session["session_type"] == "strength":
+            for item in items:
+                if item["linked"]:
+                    continue
+                name = (item["instructions"] or "").partition(": ")[2].partition(",")[0].strip()
+                keys = LEGACY_STRENGTH_OPTIONS.get(name.casefold())
+                if keys:
+                    set_exercise_options(connection, item["item_id"], keys)
+                    counts["linked_strength_items"] += 1
+                else:
+                    counts["unmatched_strength_items"] += 1
+        elif not items and all(
+            phrase in (session["notes"] or "").casefold()
+            for phrase in ("ankle rocks", "hip flexor stretch", "cat-cow", "open-book")
+        ):
+            for order, (instructions, keys) in enumerate(LEGACY_MOBILITY_ITEMS, 1):
+                item_id = connection.execute(
+                    """INSERT INTO plan_items(session_id, sequence_no, item_type, instructions)
+                       VALUES (?, ?, 'exercise', ?)""",
+                    (session["session_id"], order, instructions),
+                ).lastrowid
+                set_exercise_options(connection, item_id, keys)
+                counts["added_mobility_items"] += 1
+    return counts
+
+
+class WorkoutConflict(ValueError):
+    pass
+
+
+def bounded_integer(value: Any, maximum: int) -> bool:
+    return type(value) is int and 1 <= value <= maximum
+
+
+def validate_workout_set(entry: Any, measurement: str) -> tuple:
+    if not isinstance(entry, dict):
+        raise ValueError("Each set must be an object")
+    reps, weight, unit, duration = (entry.get(key) for key in ("reps", "weight", "weight_unit", "duration_s"))
+    if measurement == "duration":
+        if not bounded_integer(duration, 3600) or any(value is not None for value in (reps, weight, unit)):
+            raise ValueError("Timed sets require whole seconds only (1–3600)")
+    else:
+        if not bounded_integer(reps, 1000) or duration is not None:
+            raise ValueError("Rep sets require whole reps (1–1000)")
+        if measurement == "reps" and (weight is not None or unit is not None):
+            raise ValueError("This exercise is logged by reps without external load")
+        if measurement == "load" and (
+            type(weight) not in (int, float) or not 0 < weight <= 5000
+            or not math.isfinite(weight) or unit not in ("lb", "kg")
+        ):
+            raise ValueError("Weighted sets require a positive load in lb or kg")
+    return reps, weight, unit, duration
+
+
+def save_gym_workout(connection: sqlite3.Connection, payload: Any, *, single_exercise: bool = False) -> str:
+    if not isinstance(payload, dict):
+        raise ValueError("Workout must be an object")
+    workout_id = payload.get("id")
+    if not isinstance(workout_id, str):
+        raise ValueError("A workout UUID is required")
+    try:
+        if str(UUID(workout_id)) != workout_id:
+            raise ValueError()
+        performed_on = date.fromisoformat(payload.get("performed_on") or "")
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Use a canonical workout UUID and YYYY-MM-DD date") from exc
+    if performed_on.isoformat() != payload["performed_on"] or performed_on > date.today():
+        raise ValueError("Enter a workout date in YYYY-MM-DD that is today or earlier")
+
+    plan_id = payload.get("plan_session_id")
+    existing = connection.execute(
+        "SELECT plan_session_id, performed_on FROM gym_workouts WHERE workout_id = ?", (workout_id,)
+    ).fetchone()
+    if existing is not None and existing["plan_session_id"] != plan_id:
+        raise WorkoutConflict("A saved workout cannot be linked to another session")
+    if single_exercise and existing is not None and existing["performed_on"] != performed_on.isoformat():
+        raise WorkoutConflict("The workout date changed. Reload it before editing")
+    prescriptions: set[tuple[int | None, str]] = set()
+    if plan_id is not None:
+        if not bounded_integer(plan_id, 2**63 - 1):
+            raise ValueError("Invalid planned session")
+        plan = connection.execute(
+            "SELECT session_type, status FROM plan_sessions WHERE session_id = ?", (plan_id,)
+        ).fetchone()
+        if not plan or plan["session_type"] not in ("strength", "mobility"):
+            raise ValueError("Only scheduled strength and mobility sessions can be logged here")
+        if existing is None and plan["status"] in ("superseded", "cancelled"):
+            raise ValueError("This session was removed from the schedule")
+        prior = connection.execute(
+            "SELECT workout_id FROM gym_workouts WHERE plan_session_id = ?", (plan_id,)
+        ).fetchone()
+        if prior and prior["workout_id"] != workout_id:
+            raise WorkoutConflict("This session already has a log. Reload it before editing")
+        prescriptions.update(
+            tuple(row) for row in connection.execute(
+                """SELECT i.item_id, x.exercise_key FROM plan_items i
+                   JOIN plan_item_exercises x ON x.plan_item_id = i.item_id
+                   WHERE i.session_id = ?""", (plan_id,)
+            )
+        )
+        prescriptions.update(
+            tuple(row) for row in connection.execute(
+                "SELECT plan_item_id, exercise_key FROM gym_workout_items WHERE workout_id = ?", (workout_id,)
+            )
+        )
+
+    items = payload.get("items")
+    if not isinstance(items, list) or not 1 <= len(items) <= 50:
+        raise ValueError("Enter sets for between 1 and 50 exercises")
+    if single_exercise and len(items) != 1:
+        raise ValueError("Enter sets for one exercise")
+    verified = []
+    seen_slots: set[int] = set()
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("exercise_key"), str):
+            raise ValueError("Select an exercise from the library")
+        key, slot = item["exercise_key"], item.get("plan_item_id")
+        if slot is not None and not bounded_integer(slot, 2**63 - 1):
+            raise ValueError("Invalid exercise slot")
+        if plan_id is not None and (slot, key) not in prescriptions:
+            raise ValueError("Select an exercise option for the scheduled item")
+        if plan_id is None and slot is not None:
+            raise ValueError("An unscheduled workout cannot contain a planned item")
+        if slot is not None:
+            if slot in seen_slots:
+                raise ValueError("Each scheduled item can be logged only once")
+            seen_slots.add(slot)
+        exercise = connection.execute("SELECT measurement FROM exercises WHERE exercise_key = ?", (key,)).fetchone()
+        if not exercise:
+            raise ValueError("Select an exercise from the library")
+        sets = item.get("sets")
+        if not isinstance(sets, list) or not 1 <= len(sets) <= 30:
+            raise ValueError("Enter between 1 and 30 sets per exercise")
+        verified.append((slot, key, [validate_workout_set(entry, exercise["measurement"]) for entry in sets]))
+
+    target_item_id = None
+    order = 1
+    if single_exercise:
+        slot, key, _ = verified[0]
+        logged_id = items[0].get("workout_item_id")
+        if slot is not None:
+            target = connection.execute(
+                """SELECT workout_item_id FROM gym_workout_items
+                   WHERE workout_id = ? AND plan_item_id = ?""", (workout_id, slot),
+            ).fetchone()
+            target_item_id = target["workout_item_id"] if target else None
+            if logged_id is not None and logged_id != target_item_id:
+                raise WorkoutConflict("This exercise log changed. Reload the workout before editing")
+        else:
+            if not bounded_integer(logged_id, 2**63 - 1):
+                raise ValueError("Select an existing exercise log or a planned exercise")
+            target = connection.execute(
+                """SELECT workout_item_id FROM gym_workout_items
+                   WHERE workout_id = ? AND workout_item_id = ? AND plan_item_id IS NULL AND exercise_key = ?""",
+                (workout_id, logged_id, key),
+            ).fetchone()
+            if target is None:
+                raise WorkoutConflict("This exercise log changed. Reload the workout before editing")
+            target_item_id = target["workout_item_id"]
+        if target_item_id is None:
+            position = connection.execute(
+                """SELECT count(*) AS count, COALESCE(max(sequence_no), 0) + 1 AS next
+                   FROM gym_workout_items WHERE workout_id = ?""", (workout_id,),
+            ).fetchone()
+            if position["count"] >= 50:
+                raise ValueError("A workout supports up to 50 exercises")
+            order = position["next"]
+
+    now = utc_now()
+    connection.execute(
+        """INSERT INTO gym_workouts VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(workout_id) DO UPDATE SET performed_on = excluded.performed_on,
+                                                updated_at = excluded.updated_at""",
+        (workout_id, plan_id, performed_on.isoformat(), now, now),
+    )
+    if not single_exercise:
+        connection.execute("DELETE FROM gym_workout_items WHERE workout_id = ?", (workout_id,))
+    for position, (slot, key, sets) in enumerate(verified, order):
+        if target_item_id is None:
+            item_id = connection.execute(
+                """INSERT INTO gym_workout_items(workout_id, plan_item_id, exercise_key, sequence_no)
+                   VALUES (?, ?, ?, ?)""", (workout_id, slot, key, position),
+            ).lastrowid
+        else:
+            item_id = target_item_id
+            connection.execute("UPDATE gym_workout_items SET exercise_key = ? WHERE workout_item_id = ?", (key, item_id))
+            connection.execute("DELETE FROM gym_workout_sets WHERE workout_item_id = ?", (item_id,))
+        connection.executemany(
+            "INSERT INTO gym_workout_sets VALUES (?, ?, ?, ?, ?, ?)",
+            ((item_id, number, *values) for number, values in enumerate(sets, 1)),
+        )
+    return workout_id
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1315,6 +1682,12 @@ def build_parser() -> argparse.ArgumentParser:
     activity.add_argument("--input", required=True)
     plan = sub.add_parser("upsert-plan", help="Upsert a training block and its weeks, sessions, and items from JSON")
     plan.add_argument("--input", required=True)
+    sub.add_parser("link-gym-plan", help="Link recognized strength and mobility items in the active plan")
+    preparation = sub.add_parser("link-plan-preparation", help="Add missing warm-ups and cooldowns to upcoming sessions")
+    preparation.add_argument("--from-date", type=date.fromisoformat, default=date.today())
+    gym = sub.add_parser("save-gym-workout", help="Save actual strength or mobility sets from JSON")
+    gym.add_argument("--input", default="-")
+    gym.add_argument("--single-exercise", action="store_true", help="Update one exercise without changing its workout's other sets")
     plan_section = sub.add_parser("set-plan-section", help="Append a current plan section and regenerate the plan")
     plan_section.add_argument("--section", required=True)
     plan_section.add_argument("--value-file", required=True)
@@ -1330,6 +1703,32 @@ def main() -> int:
     root = Path(args.project_root).expanduser().resolve()
     try:
         require_project(root)
+        if args.command == "save-gym-workout":
+            if not database_path(root).is_file():
+                return 4
+            schema_connection = connect(root, readonly=True)
+            try:
+                available = schema_connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'gym_workouts'"
+                ).fetchone()
+            finally:
+                schema_connection.close()
+            if not available:
+                return 4
+            connection = connect(root)
+            try:
+                with connection:
+                    connection.execute("BEGIN IMMEDIATE")
+                    workout_id = save_gym_workout(connection, load_json_input(args.input), single_exercise=args.single_exercise)
+            except WorkoutConflict:
+                raise
+            except (ValueError, TypeError) as exc:
+                print(f"INVALID WORKOUT: {exc}", file=sys.stderr)
+                return 2
+            finally:
+                connection.close()
+            print(json.dumps({"id": workout_id}))
+            return 0
         if args.command == "migrate-legacy" and args.dry_run:
             connection = sqlite3.connect(":memory:")
             connection.row_factory = sqlite3.Row
@@ -1410,6 +1809,17 @@ def main() -> int:
             result = upsert_plan_payload(connection, load_json_input(args.input))
             connection.commit()
             print(json.dumps(result, indent=2))
+        elif args.command == "link-gym-plan":
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                result = link_gym_plan(connection)
+            print(json.dumps(result, indent=2))
+        elif args.command == "link-plan-preparation":
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                result = link_plan_preparation(connection, args.from_date)
+            render_plan(root, connection)
+            print(json.dumps(result, indent=2))
         elif args.command == "set-plan-section":
             record_plan_adjustment(connection, {
                 "adjusted_at": args.adjusted_at,
@@ -1428,6 +1838,9 @@ def main() -> int:
             print(json.dumps({"recorded": True}, indent=2))
         connection.close()
         return 0
+    except WorkoutConflict as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 3
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError, sqlite3.Error) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

@@ -12,13 +12,14 @@ import uvicorn
 
 from .api import default_frontend_directory
 
-
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Serve the local Running Coach application.")
+    parser = argparse.ArgumentParser(
+        description="Serve the local Running Coach application."
+    )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--open", action="store_true", dest="open_browser")
     parser.add_argument("--reload", action="store_true")
